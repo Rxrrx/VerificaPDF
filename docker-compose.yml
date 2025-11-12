@@ -1,0 +1,95 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: app
+      POSTGRES_DB: appdb
+    networks:
+      - app-net
+    restart: unless-stopped
+
+  verifier:
+    build:
+      context: ./verifier
+    environment:
+      VERIFIER_TRUST_ROOTS: /app/trust/roots
+      VERIFIER_INTERMEDIATES: /app/trust/intermediates
+      VERIFIER_ENABLE_OCSP: "false"
+      VERIFIER_ENABLE_CRL: "false"
+    volumes:
+      - ./trust/roots:/app/trust/roots:ro
+      - ./trust/intermediates:/app/trust/intermediates:ro
+      - ./verifier/app.py:/app/app.py:ro
+    command: sh -c "uvicorn app:app --host 0.0.0.0 --port 8000"
+    networks:
+      - app-net
+    restart: unless-stopped
+
+  api:
+    image: node:20-alpine
+    working_dir: /app
+    environment:
+      PORT: 3000
+      DATABASE_URL: postgresql://app:app@db:5432/appdb
+      VERIFIER_URL: http://verifier:8000
+      REPORTS_URL: http://reports:4000
+      MAX_UPLOAD_MB: 10
+    depends_on:
+      - db
+      - verifier
+    command: sh -c "npm install && npm run dev"
+    volumes:
+      - ./api:/app
+    expose:
+      - "3000"
+    networks:
+      - app-net
+    restart: unless-stopped
+
+  reports:
+    image: node:20-alpine
+    working_dir: /app
+    environment:
+      PORT: 4000
+    command: sh -c "npm install && npm run dev"
+    volumes:
+      - ./reports:/app
+    expose:
+      - "4000"
+    networks:
+      - app-net
+    restart: unless-stopped
+
+  web:
+    image: node:20-alpine
+    working_dir: /app
+    environment:
+      VITE_DEV_PORT: 5173
+    command: sh -c "npm install && npm run build && npm run preview"
+    volumes:
+      - ./web:/app
+    expose:
+      - "5173"
+    networks:
+      - app-net
+    restart: unless-stopped
+
+  reverse-proxy:
+    image: nginx:alpine
+    depends_on:
+      - api
+      - reports
+      - verifier
+      - web
+    volumes:
+      - ./infra/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    ports:
+      - "8080:80"
+    networks:
+      - app-net
+    restart: unless-stopped
+
+networks:
+  app-net:
+    driver: bridge

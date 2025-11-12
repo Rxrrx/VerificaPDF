@@ -1,0 +1,8 @@
+CREATE TABLE IF NOT EXISTS verifications(
+  id UUID PRIMARY KEY,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  file_sha256 TEXT NOT NULL,
+  ok BOOLEAN NOT NULL,
+  result_summary JSONB NOT NULL
+);
+
