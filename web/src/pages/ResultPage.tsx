@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react'
-import { getVerification, generateReportPdf } from '../services/api'
+import { getVerification } from '../services/api'
 
 type VerificationRecord = {
   id: string
@@ -12,9 +12,7 @@ type VerificationRecord = {
 export default function ResultPage({ id, onBack }: { id: string, onBack: () => void }) {
   const [data, setData] = useState<VerificationRecord | null>(null)
   const [loading, setLoading] = useState(true)
-  const [showReport, setShowReport] = useState<boolean>(true)
-  const [downloading, setDownloading] = useState(false)
-  const [downloadError, setDownloadError] = useState<string | null>(null)
+  const [activeTab, setActiveTab] = useState<'summary' | 'report'>('summary')
 
   useEffect(() => {
     let mounted = true
@@ -61,26 +59,6 @@ export default function ResultPage({ id, onBack }: { id: string, onBack: () => v
 
   const inlineReport = useMemo(() => (data ? buildInlineReport(data) : ''), [data])
 
-  async function onGenerateReport() {
-    if (!data) return
-    setDownloadError(null)
-    setDownloading(true)
-    try {
-      const blob = await generateReportPdf({ verificationId: data.id, data: (data as any).result_summary })
-      const url = URL.createObjectURL(blob)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = `verificacion-${data.id}.pdf`
-      document.body.appendChild(a)
-      a.click()
-      a.remove()
-      URL.revokeObjectURL(url)
-    } catch (e: any) {
-      setDownloadError(e?.message || 'No se pudo generar el reporte')
-    } finally {
-      setDownloading(false)
-    }
-  }
 
   if (loading) return <div className="card"><span className="loading-row"><span className="spinner"></span>Cargando…</span></div>
   if (!data) return <div className="card">No encontrado</div>
@@ -107,28 +85,39 @@ export default function ResultPage({ id, onBack }: { id: string, onBack: () => v
       </div>
       <div className="card stack-md">
         <div className="row" style={{ justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
-          <h3>Resumen</h3>
+          <h3>Detalles</h3>
           <div className="row" style={{ gap: 8 }}>
-            <button className="btn btn-secondary" onClick={onGenerateReport} disabled={!data || downloading}>
-              {downloading ? (<span className="row"><span className="spinner"></span>Generando…</span>) : 'Generar reporte'}
+            <button
+              className={`btn ${activeTab === 'summary' ? 'btn-primary' : 'btn-ghost'}`}
+              onClick={() => setActiveTab('summary')}
+            >
+              Resumen
             </button>
-            <button className="btn btn-ghost" onClick={() => setShowReport((v) => !v)}>{showReport ? 'Ocultar informe' : 'Ver informe'}</button>
+            <button
+              className={`btn ${activeTab === 'report' ? 'btn-primary' : 'btn-ghost'}`}
+              onClick={() => setActiveTab('report')}
+            >
+              Reporte
+            </button>
           </div>
         </div>
-        {downloadError && (
-          <p className="error-text">{downloadError}</p>
+
+        {activeTab === 'summary' && (
+          <>
+            <pre className="mono">{JSON.stringify(data.result_summary, null, 2)}</pre>
+            {Array.isArray((data as any).result_summary?.timestamps) && (data as any).result_summary.timestamps.length > 0 && (
+              <p className="muted">Se detectaron sellos de tiempo (DocTimeStamp).</p>
+            )}
+            {(data as any).result_summary?.debug && (
+              <p className="muted" style={{ fontSize: 12 }}>Debug: firmas={String((data as any).result_summary.debug.sigCount)}; timestamps={String((data as any).result_summary.debug.tsCount)}</p>
+            )}
+            {data.result_summary?.note && (
+              <p className="muted">Nota: {data.result_summary.note}</p>
+            )}
+          </>
         )}
-        <pre className="mono">{JSON.stringify(data.result_summary, null, 2)}</pre>
-        {Array.isArray((data as any).result_summary?.timestamps) && (data as any).result_summary.timestamps.length > 0 && (
-          <p className="muted">Se detectaron sellos de tiempo (DocTimeStamp).</p>
-        )}
-        {(data as any).result_summary?.debug && (
-          <p className="muted" style={{ fontSize: 12 }}>Debug: firmas={String((data as any).result_summary.debug.sigCount)}; timestamps={String((data as any).result_summary.debug.tsCount)}</p>
-        )}
-        {data.result_summary?.note && (
-          <p className="muted">Nota: {data.result_summary.note}</p>
-        )}
-        {showReport && (
+
+        {activeTab === 'report' && (
           <div className="card" style={{ padding: 12 }}>
             <h4 style={{ marginTop: 0 }}>Informe de Verificación</h4>
             <pre className="mono" style={{ whiteSpace: 'pre-wrap' }}>{inlineReport}</pre>
