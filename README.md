@@ -33,9 +33,11 @@ docker compose up -d
     - Guarda registro en Postgres: `(id, created_at, file_sha256, result_summary, ok)`.
     - Devuelve: `{ verificationId, ok, summary }`.
   - `GET /api/verifications/:id` → registro persistido.
+  - `POST /api/admin/sign?profile=...` (solo superadmin) → sube PDF y devuelve PDF firmado.
 - Verifier: `/verifier/*` → `verifier:8000`
   - `GET /verifier/health` → `{status:"ok"}`
   - `POST /verifier/verify` (archivo `file`) → JSON stub con firmas simuladas.
+  - `POST /verifier/sign?profile=...` (application/pdf) → retorna PDF firmado (PAdES).
 - Reports: `/reports/*` → `reports:4000`
   - `GET /reports/health` → `{status:"ok"}`
   - `POST /reports/report` recibe `{ verificationId, data }` y retorna `{ verificationId, export:"json", generatedAt:"ISO", summary:{...} }`.
@@ -65,6 +67,28 @@ La API crea la tabla si no existe al iniciar. El SQL inicial está en `api/src/d
   - `VERIFIER_ENABLE_CRL=false`
 - Sin trust store, se valida integridad de firma, pero no habrá “trusted chain”.
 - Con OCSP/CRL activados, se intentará revocación (requiere salida a Internet/proxy si aplica).
+
+## Modo demo de firma (Superadmin)
+- Credenciales por defecto (configurables en `docker-compose.yml`):
+  - Email: `admin@verifica.local`
+  - Password: `Admin123!`
+- Al iniciar, se siembra el superadmin si no existe.
+- En la web verás el menú “Firmar PDF” al iniciar sesión como superadmin.
+- Perfiles disponibles:
+  - `trusted_basic` (PAdES básico con certificado “conocido”)
+  - `trusted_certify` (PAdES con certificación DocMDP)
+  - `trusted_cosign` (agrega cofirma si el PDF ya tiene una)
+  - `trusted_adbe` (intenta subFilter adbe.pkcs7.detached)
+  - `untrusted_basic` (PAdES básico con certificado no incluido en el trust store)
+- Claves de firma:
+  - Coloca tus PFX en `verifier/keys/` (montado en `/app/keys`).
+  - Variables: `SIGNER_TRUSTED_PFX`, `SIGNER_TRUSTED_PFX_PASSPHRASE`, `SIGNER_UNKNOWN_PFX`, `SIGNER_UNKNOWN_PFX_PASSPHRASE`.
+  - Si los PFX no existen, el servicio genera credenciales demo en memoria.
+
+### Preparar tu demo
+- Base PDF sin firmas: `base.pdf`.
+- Genera 5 variantes firmadas desde “Firmar PDF” con los perfiles anteriores y descárgalas.
+- Verifica cada PDF en la pantalla principal; verás `format`, `subFilter`, `intact`, `trusted` y `recognizedButUntrusted` cuando aplique.
 
 ## Notas de privacidad
 - Los PDFs se procesan en memoria y no se persisten en disco por la API.

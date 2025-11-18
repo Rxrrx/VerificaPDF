@@ -5,6 +5,8 @@ services:
       POSTGRES_USER: app
       POSTGRES_PASSWORD: app
       POSTGRES_DB: appdb
+    volumes:
+      - db_data:/var/lib/postgresql/data
     networks:
       - app-net
     restart: unless-stopped
@@ -17,9 +19,15 @@ services:
       VERIFIER_INTERMEDIATES: /app/trust/intermediates
       VERIFIER_ENABLE_OCSP: "false"
       VERIFIER_ENABLE_CRL: "false"
+      VERIFIER_INCLUDE_TRUSTED_DEMO: "true"
+      SIGNER_TRUSTED_PFX: /app/keys/trusted1.p12
+      SIGNER_TRUSTED_PFX_PASSPHRASE: changeme
+      SIGNER_UNKNOWN_PFX: /app/keys/untrusted1.p12
+      SIGNER_UNKNOWN_PFX_PASSPHRASE: changeme
     volumes:
-      - ./trust/roots:/app/trust/roots:ro
-      - ./trust/intermediates:/app/trust/intermediates:ro
+      - ./trust/roots:/app/trust/roots
+      - ./trust/intermediates:/app/trust/intermediates
+      - ./verifier/keys:/app/keys
       - ./verifier/app.py:/app/app.py:ro
     command: sh -c "uvicorn app:app --host 0.0.0.0 --port 8000"
     networks:
@@ -35,6 +43,10 @@ services:
       VERIFIER_URL: http://verifier:8000
       REPORTS_URL: http://reports:4000
       MAX_UPLOAD_MB: 10
+      JWT_SECRET: change-this-in-prod
+      REQUIRE_TRUST: "true"
+      SUPERADMIN_EMAIL: admin@verifica.local
+      SUPERADMIN_PASSWORD: Admin123!
     depends_on:
       - db
       - verifier
@@ -93,3 +105,5 @@ services:
 networks:
   app-net:
     driver: bridge
+volumes:
+  db_data:

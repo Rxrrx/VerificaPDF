@@ -25,12 +25,20 @@ export default function UploadBox({ onVerified }: { onVerified: (id: string) => 
   }
 
   return (
-    <form onSubmit={onSubmit}>
-      <input type="file" accept="application/pdf" onChange={(e) => setFile(e.target.files?.[0] || null)} />
-      <div style={{ marginTop: 8 }}>
-        <button type="submit" disabled={!file || loading}>{loading ? 'Verificando…' : 'Verificar'}</button>
+    <form onSubmit={onSubmit} className="stack-sm">
+      <input
+        className="file-input"
+        type="file"
+        accept="application/pdf"
+        onChange={(e) => setFile(e.target.files?.[0] || null)}
+      />
+      {file && <div className="file-meta">Archivo seleccionado: <span className="mono">{file.name}</span></div>}
+      <div className="form-actions">
+        <button className="btn btn-primary" type="submit" disabled={!file || loading}>
+          {loading ? (<span className="row"><span className="spinner"></span>Verificando…</span>) : 'Verificar PDF'}
+        </button>
       </div>
-      {error && <p style={{ color: 'crimson' }}>{error}</p>}
+      {error && <p className="error-text">{error}</p>}
     </form>
   )
 }
